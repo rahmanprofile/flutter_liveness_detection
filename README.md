@@ -35,14 +35,14 @@ This plugin is a complete, **free face module** for your app's security, ensurin
 
 The best **face module** for your Flutter application, covering all security essentials:
 
-| Feature | Description | Relevant SEO Keywords |
-| :--- | :--- | :--- |
+| Feature | Description | Benefits |                                                              |
+| :--- | :--- |:----------------------------------------------------------------------------------|
 | **Free Solution** | A complete, no-cost liveness detection tool. | **free liveness detection**, **free face module**, **open-source face detection** |
-| **Liveness Check** | Detects human expressions to confirm life. | **real-time liveness**, **face liveness detection**, **anti-spoofing** |
-| **Multiple Actions** | Supports smile, blink, and head movement. | **biometric face check**, **face verification**, **face authentication** |
-| **Cross-Platform** | Works flawlessly on both major mobile platforms. | **flutter face detection**, **android liveness**, **ios liveness** |
-| **Easy Integration** | Quick setup with minimal code changes. | **flutter kyc**, **flutter biometric security** |
-| **Selfie Capture** | Returns a secure selfie upon successful verification. | **secure selfie capture**, **face snapshot** |
+| **Liveness Check** | Detects human expressions to confirm life. | **real-time liveness**, **face liveness detection**, **anti-spoofing**            |
+| **Multiple Actions** | Supports smile, blink, and head movement. | **biometric face check**, **face verification**, **face authentication**          |
+| **Cross-Platform** | Works flawlessly on both major mobile platforms. | **flutter face detection**, **android liveness**, **ios liveness**                |
+| **Easy Integration** | Quick setup with minimal code changes. | **flutter kyc**, **flutter biometric security**                                   |
+| **Selfie Capture** | Returns a secure selfie upon successful verification. | **secure selfie capture**, **face snapshot**                                      |
 
 ---
 
