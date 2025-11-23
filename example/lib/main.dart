@@ -65,6 +65,7 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
+  final FlutterLivenessDetection _livenessDetection = FlutterLivenessDetection();
   File? imageFile;
   @override
   Widget build(BuildContext context) {
@@ -98,19 +99,15 @@ class _HomePageState extends State<HomePage> {
                 if (cameras.isNotEmpty) {
                   // 🧠 You can set any 2 or more actions from below to verify the user is real.
                   // The user will be asked to perform these actions for verification.
-                  List<Moment> challengeActions = [
-                    Moment.smile,       // 😀 Ask user to smile
-                    Moment.eyeblink,    // 👁️ Ask user to blink
-                    Moment.leftPose,    // 👈 Turn head left
-                    Moment.rightPose,   // 👉 Turn head right
+                  List<Expression> challengeActions = [
+                    Expression.smile,       // 😀 Ask user to smile
+                    Expression.eyeblink,    // 👁️ Ask user to blink
+                    // Moment.leftPose,    // 👈 Turn head left
+                    // Moment.rightPose,   // 👉 Turn head right
                   ];
 
                   // Step 3: Start the liveness detection screen with defined actions, Call this widget 'FlutterLivenessDetection'
-                  final XFile? result = await Navigator.push(context,
-                    MaterialPageRoute(
-                      builder: (context) => FlutterLivenessDetection(moments: challengeActions),
-                    ),
-                  );
+                  final XFile? result = await _livenessDetection.start(context: context, expressions: challengeActions);
 
                   // Step 4: If selfie is returned, that means verification passed
                   if (result != null) {
@@ -132,6 +129,38 @@ class _HomePageState extends State<HomePage> {
                 }
               },
               child: const Text('Verify Now', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20)),
+            ),
+
+
+            /// Quick Example: Start Liveness Detection & Get Selfie
+            ///
+            /// 1. Ask user to perform expressions (blink, smile, etc.)
+            /// 2. Open liveness screen
+            /// 3. Get selfie file when verification succeeds
+            ///
+            /// Works in 3 lines inside onPressed().
+
+            ElevatedButton(
+              onPressed: () async {
+                final FlutterLivenessDetection detector = FlutterLivenessDetection();
+
+                // Required liveness actions
+                final actions = [Expression.smile, Expression.eyeblink];
+
+                // Start detection
+                final XFile? selfie = await detector.start(
+                  context: context,
+                  expressions: actions,
+                );
+
+                // If verification passed
+                if (selfie != null) {
+                  setState(() => imageFile = File(selfie.path));
+                  ScaffoldMessenger.of(context)
+                      .showSnackBar(const SnackBar(content: Text("Verification successful!")));
+                }
+              },
+              child: const Text("Verify Now"),
             ),
           ],
         ),

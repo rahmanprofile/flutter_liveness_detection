@@ -65,55 +65,35 @@ To use `flutter_liveness_detection`, ensure the following:
 To trigger liveness detection, just call the widget inside a button press:
 
 ```dart
- ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                padding: const EdgeInsets.all(20),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
-                foregroundColor: Colors.black,
-                backgroundColor: Colors.blueAccent,
-              ),
+/// Quick Example: Start Liveness Detection & Get Selfie
+            ///
+            /// 1. Ask user to perform expressions (blink, smile, etc.)
+            /// 2. Open liveness screen
+            /// 3. Get selfie file when verification succeeds
+            ///
+            /// Works in 3 lines inside onPressed().
+
+            ElevatedButton(
               onPressed: () async {
-                // Step 1: Get the list of available cameras on the device
-                final List<CameraDescription> cameras = await availableCameras();
+                final FlutterLivenessDetection detector = FlutterLivenessDetection();
 
-                // Step 2: Proceed only if there's at least one camera (front camera)
-                if (cameras.isNotEmpty) {
-                  // 🧠 You can set any 2 or more actions from below to verify the user is real.
-                  // The user will be asked to perform these actions for verification.
-                  List<Moment> challengeActions = [
-                    Moment.smile,       // 😀 Ask user to smile
-                    Moment.eyeblink,    // 👁️ Ask user to blink
-                    Moment.leftPose,    // 👈 Turn head left
-                    Moment.rightPose,   // 👉 Turn head right
-                  ];
+                // Required liveness actions
+                final actions = [Expression.smile, Expression.eyeblink];
 
-                  // Step 3: Start the liveness detection screen with defined actions, Call this widget 'FlutterLivenessDetection'
-                  final XFile? result = await Navigator.push(context,
-                    MaterialPageRoute(
-                      builder: (context) => FlutterLivenessDetection(moments: challengeActions),
-                    ),
-                  );
+                // Start detection
+                final XFile? selfie = await detector.start(
+                  context: context,
+                  expressions: actions,
+                );
 
-                  // Step 4: If selfie is returned, that means verification passed
-                  if (result != null) {
-                    setState(() {
-                      imageFile = File(result.path);
-                    });
-
-                    // Step 5: You can save/upload the image. Show success message.
-                    print('Selfie path: ${result.path}');
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Verification Successful!')),
-                    );
-                  }
-                } else {
-                  // ❌ No camera found on device
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Camera not active!')),
-                  );
+                // If verification passed
+                if (selfie != null) {
+                  setState(() => imageFile = File(selfie.path));
+                  ScaffoldMessenger.of(context)
+                      .showSnackBar(const SnackBar(content: Text("Verification successful!")));
                 }
               },
-              child: const Text('Verify Now', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20)),
+              child: const Text("Verify Now"),
             ),
 
 
