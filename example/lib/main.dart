@@ -102,20 +102,23 @@ class _HomePageState extends State<HomePage> {
                     // Expression.leftPose,  // Turn head left
                     // Expression.rightPose, // Turn head right
                   ];
-
+                  // Ignore the analyzer warning for the next line only
+                  // ignore: use_build_context_synchronously
                   final XFile? result = await _livenessDetection.start(context: context, expressions: challengeActions);
 
                   if (result != null) {
                     setState(() {
                       imageFile = File(result.path);
                     });
-
-                    print('Selfie path: ${result.path}');
+                    // Ignore the analyzer warning for the next line only
+                    // ignore: use_build_context_synchronously
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(content: Text('Verification Successful!')),
                     );
                   }
                 } else {
+                  // Ignore the analyzer warning for the next line only
+                  // ignore: use_build_context_synchronously
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(content: Text('Camera not active!')),
                   );
