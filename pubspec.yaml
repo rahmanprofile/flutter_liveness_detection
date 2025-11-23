@@ -1,6 +1,11 @@
 name: flutter_liveness_detection
-description: "A Flutter plugin for real-time liveness detection using face gestures like smile, blink, and head movement. Supports Android and iOS."
-version: 0.0.4
+description: >
+  FREE, FAST, and secure Flutter plugin for Real-Time Face Liveness Detection.
+    The ultimate Anti-Spoofing face module for Biometric Authentication and KYC verification.
+    Features include: Eye Blink, Smile Detection, Head Movement, and secure Selfie Capture.
+    Leverages optimized ML Kit for high-speed performance on Android and iOS.
+
+version: 1.0.0
 homepage: https://github.com/rahmanprofile/flutter_liveness_detection
 repository: https://github.com/rahmanprofile/flutter_liveness_detection
 issue_tracker: https://github.com/rahmanprofile/flutter_liveness_detection/issues

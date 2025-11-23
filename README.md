@@ -1,13 +1,26 @@
-# 🧠 flutter_liveness_detection
+# 🛡️ flutter_liveness_detection: Free Real-Time Face Liveness Detection for Flutter
 
-**flutter_liveness_detection** is a powerful and easy-to-integrate Flutter plugin that enables **real-time liveness detection** using the device’s front camera.  
-This plugin validates the presence of a live human being by detecting natural facial movements such as:
+**flutter_liveness_detection** is a **powerful, free, and open-source Flutter plugin** that provides **real-time face liveness detection** using the device’s front camera. It is designed to be **easy to integrate** and highly **SEO-optimized** to appear in searches for: **free liveness detection**, **face verification**, **KYC**, and **biometric security**.
 
-- 👁️ Eye Blinking
-- 😄 Smiling
-- 🔄 Head movement (left and right)
+This plugin is a complete, **free face module** for your app's security, ensuring the user is a live human being, not a spoofed image or video.
 
-> Ideal for applications that require face-based identity verification, such as **KYC**, **biometric login**, or **attendance systems**.
+
+
+---
+
+## ✨ Why Choose `flutter_liveness_detection`?
+
+* **100% Free & Open-Source:** No hidden costs, subscription fees, or API limits. A truly **free liveness face detection** solution.
+* **Real-Time Liveness:** Validates the presence of a live human by detecting natural facial movements.
+* **High Security:** Prevents common spoofing attempts (photos, videos) for robust **face authentication**.
+
+### Key Face Liveness Actions Detected:
+
+* 👁️ **Eye Blinking:** Confirms conscious action.
+* 😄 **Smiling:** A unique, non-spoofable expression.
+* 🔄 **Head Movement (Left and Right):** Ensures 3D presence in the frame.
+
+> **Ideal for:** **KYC (Know Your Customer)** processes, **biometric login**, secure **attendance systems**, and any application requiring **face-based identity verification**.
 
 ---
 
@@ -18,83 +31,27 @@ This plugin validates the presence of a live human being by detecting natural fa
 
 ---
 
-## 🚀 Features
+## 🚀 Features & SEO Keywords
 
-- ✅ Detects facial movements to confirm user presence
-- 👁️ Eye blink detection
-- 😄 Smile detection
-- ↔️ Head movement detection (left & right)
-- 🎥 Front camera feed access
-- 🧠 Real-time detection using optimized performance
-- 📱 Supports both **Android** and **iOS**
-- 🛠️ Easy to integrate into any Flutter project
-- 🔐 Ideal for security-focused use cases
+The best **face module** for your Flutter application, covering all security essentials:
+
+| Feature | Description | Relevant SEO Keywords |
+| :--- | :--- | :--- |
+| **Free Solution** | A complete, no-cost liveness detection tool. | **free liveness detection**, **free face module**, **open-source face detection** |
+| **Liveness Check** | Detects human expressions to confirm life. | **real-time liveness**, **face liveness detection**, **anti-spoofing** |
+| **Multiple Actions** | Supports smile, blink, and head movement. | **biometric face check**, **face verification**, **face authentication** |
+| **Cross-Platform** | Works flawlessly on both major mobile platforms. | **flutter face detection**, **android liveness**, **ios liveness** |
+| **Easy Integration** | Quick setup with minimal code changes. | **flutter kyc**, **flutter biometric security** |
+| **Selfie Capture** | Returns a secure selfie upon successful verification. | **secure selfie capture**, **face snapshot** |
 
 ---
 
-## 🔧 Getting Started
+## 🔧 Getting Started: Installation and Setup
 
-### 📦 Installation
+### 📦 1. Installation
 
-Add the package to your `pubspec.yaml`:
+Add the package to your `pubspec.yaml` file:
 
 ```yaml
 dependencies:
-  flutter_liveness_detection: ^0.0.4
-
-```
-
----
-
-## 📋 Permissions & Requirements
-
-To use `flutter_liveness_detection`, ensure the following:
-
-### ✅ Android Requirements:
-- **Minimum SDK version:** `21`
-- **Permissions Required:**
-  Add these to your `AndroidManifest.xml` file:
-
-```xml
-<uses-permission android:name="android.permission.CAMERA"/>
-```
-
----
-## 🛠️ Quick Usage
-
-To trigger liveness detection, just call the widget inside a button press:
-
-```dart
-/// Quick Example: Start Liveness Detection & Get Selfie
-            ///
-            /// 1. Ask user to perform expressions (blink, smile, etc.)
-            /// 2. Open liveness screen
-            /// 3. Get selfie file when verification succeeds
-            ///
-            /// Works in 3 lines inside onPressed().
-
-            ElevatedButton(
-              onPressed: () async {
-                final FlutterLivenessDetection detector = FlutterLivenessDetection();
-
-                // Required liveness actions
-                final actions = [Expression.smile, Expression.eyeblink];
-
-                // Start detection
-                final XFile? selfie = await detector.start(
-                  context: context,
-                  expressions: actions,
-                );
-
-                // If verification passed
-                if (selfie != null) {
-                  setState(() => imageFile = File(selfie.path));
-                  ScaffoldMessenger.of(context)
-                      .showSnackBar(const SnackBar(content: Text("Verification successful!")));
-                }
-              },
-              child: const Text("Verify Now"),
-            ),
-
-
-
+  flutter_liveness_detection: ^1.0.0
