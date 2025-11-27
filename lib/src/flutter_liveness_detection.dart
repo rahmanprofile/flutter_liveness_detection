@@ -17,9 +17,6 @@ class FlutterLivenessDetection extends LivenessDetection {
     required BuildContext context,
     required List<Expression> expressions,
   }) {
-    return processing(
-      context: context,
-      expressions: expressions,
-    );
+    return processing(context: context, expressions: expressions);
   }
 }

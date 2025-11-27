@@ -45,8 +45,15 @@ class _FaceLivenessProcessingState extends State<FaceLivenessProcessing> {
 
   Future<void> initializeCamera() async {
     final cameras = await availableCameras();
-    final frontCamera = cameras.firstWhere((camera) => camera.lensDirection == CameraLensDirection.front);
-    cameraController = CameraController(frontCamera, ResolutionPreset.high,fps: 10, enableAudio: false);
+    final frontCamera = cameras.firstWhere(
+      (camera) => camera.lensDirection == CameraLensDirection.front,
+    );
+    cameraController = CameraController(
+      frontCamera,
+      ResolutionPreset.high,
+      fps: 10,
+      enableAudio: false,
+    );
     await cameraController.initialize();
     if (mounted) {
       setState(() {
@@ -56,13 +63,13 @@ class _FaceLivenessProcessingState extends State<FaceLivenessProcessing> {
     }
   }
 
-
   DateTime? lastDetectionTime;
   void startFaceDetection() {
     if (isCameraInitialized) {
       cameraController.startImageStream((CameraImage image) {
         final now = DateTime.now();
-        if (lastDetectionTime == null || now.difference(lastDetectionTime!) > Duration(milliseconds: 300)) {
+        if (lastDetectionTime == null ||
+            now.difference(lastDetectionTime!) > Duration(milliseconds: 300)) {
           lastDetectionTime = now;
           if (!isDetecting) {
             isDetecting = true;
@@ -74,7 +81,6 @@ class _FaceLivenessProcessingState extends State<FaceLivenessProcessing> {
       });
     }
   }
-
 
   Future<void> detectFaces(CameraImage image) async {
     try {
@@ -127,17 +133,23 @@ class _FaceLivenessProcessingState extends State<FaceLivenessProcessing> {
 
     switch (currentAction) {
       case Expression.smile:
-        actionCompleted = face.smilingProbability != null && face.smilingProbability! > 0.5;
+        actionCompleted =
+            face.smilingProbability != null && face.smilingProbability! > 0.5;
         break;
       case Expression.eyeblink:
-        actionCompleted = (face.leftEyeOpenProbability != null && face.leftEyeOpenProbability! < 0.3) ||
-            (face.rightEyeOpenProbability != null && face.rightEyeOpenProbability! < 0.3);
+        actionCompleted =
+            (face.leftEyeOpenProbability != null &&
+                face.leftEyeOpenProbability! < 0.3) ||
+            (face.rightEyeOpenProbability != null &&
+                face.rightEyeOpenProbability! < 0.3);
         break;
       case Expression.leftPose:
-        actionCompleted = face.headEulerAngleY != null && face.headEulerAngleY! > 10;
+        actionCompleted =
+            face.headEulerAngleY != null && face.headEulerAngleY! > 10;
         break;
       case Expression.rightPose:
-        actionCompleted = face.headEulerAngleY != null && face.headEulerAngleY! < -10;
+        actionCompleted =
+            face.headEulerAngleY != null && face.headEulerAngleY! < -10;
         break;
     }
     if (actionCompleted) {
@@ -155,10 +167,14 @@ class _FaceLivenessProcessingState extends State<FaceLivenessProcessing> {
   }
 
   bool isNeutralPosition(Face face) {
-    return (face.smilingProbability == null || face.smilingProbability! < 0.1) &&
-        (face.leftEyeOpenProbability == null || face.leftEyeOpenProbability! > 0.7) &&
-        (face.rightEyeOpenProbability == null || face.rightEyeOpenProbability! > 0.7) &&
-        (face.headEulerAngleY == null || (face.headEulerAngleY! > -10 && face.headEulerAngleY! < 10));
+    return (face.smilingProbability == null ||
+            face.smilingProbability! < 0.1) &&
+        (face.leftEyeOpenProbability == null ||
+            face.leftEyeOpenProbability! > 0.7) &&
+        (face.rightEyeOpenProbability == null ||
+            face.rightEyeOpenProbability! > 0.7) &&
+        (face.headEulerAngleY == null ||
+            (face.headEulerAngleY! > -10 && face.headEulerAngleY! < 10));
   }
 
   @override
@@ -172,77 +188,89 @@ class _FaceLivenessProcessingState extends State<FaceLivenessProcessing> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: isCameraInitialized
-          ? Stack(
-        children: [
-          Positioned.fill(child: CameraPreview(cameraController)),
-          CustomPaint(painter: HeadMaskPainter(), child: Container()),
-          Positioned(
-            top: 30,
-            left: 16,
-            right: 16,
-            child: Container(
-              padding: const EdgeInsets.all(8),
-              color: Colors.black54,
-              child: Column(
+      body:
+          isCameraInitialized
+              ? Stack(
                 children: [
-                  Text('Please ${getActionDescription(widget.expression[currentActionIndex])}',
-                    style: const TextStyle(color: Color(0xFF39FF14), fontSize: 18),
-                    textAlign: TextAlign.center,
+                  Positioned.fill(child: CameraPreview(cameraController)),
+                  CustomPaint(painter: HeadMaskPainter(), child: Container()),
+                  Positioned(
+                    top: 30,
+                    left: 16,
+                    right: 16,
+                    child: Container(
+                      padding: const EdgeInsets.all(8),
+                      color: Colors.black54,
+                      child: Column(
+                        children: [
+                          Text(
+                            'Please ${getActionDescription(widget.expression[currentActionIndex])}',
+                            style: const TextStyle(
+                              color: Color(0xFF39FF14),
+                              fontSize: 18,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'Step ${currentActionIndex + 1} of ${widget.expression.length}',
+                            style: const TextStyle(
+                              color: Color(0xFF39FF14),
+                              fontSize: 16,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
-                  const SizedBox(height: 8),
-                  Text('Step ${currentActionIndex + 1} of ${widget.expression.length}',
-                    style: const TextStyle(color: Color(0xFF39FF14), fontSize: 16),
-                    textAlign: TextAlign.center,
+                  Positioned(
+                    bottom: 16,
+                    left: 16,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: Colors.black54,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: const Color(0xFF39FF14),
+                          width: 2.0,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: const Color(
+                              0xFF39FF14,
+                            ).withValues(alpha: 0.2),
+                            blurRadius: 8,
+                            spreadRadius: 2,
+                          ),
+                        ],
+                      ),
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Smile: ${smilingProbability != null ? (smilingProbability! * 100).toStringAsFixed(2) : 'N/A'}%',
+                            style: const TextStyle(color: Color(0xFF39FF14)),
+                          ),
+                          Text(
+                            'Blink: ${leftEyeOpenProbability != null && rightEyeOpenProbability != null ? (((leftEyeOpenProbability! + rightEyeOpenProbability!) / 2) * 100).toStringAsFixed(2) : 'N/A'}%',
+                            style: const TextStyle(color: Color(0xFF39FF14)),
+                          ),
+                          Text(
+                            'Look: ${headEulerAngleY != null ? headEulerAngleY!.toStringAsFixed(2) : 'N/A'}°',
+                            style: const TextStyle(color: Color(0xFF39FF14)),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ],
-              ),
-            ),
-          ),
-          Positioned(
-            bottom: 16,
-            left: 16,
-            child: Container(
-              decoration: BoxDecoration(
-                color: Colors.black54,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: const Color(0xFF39FF14),
-                  width: 2.0,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFF39FF14).withValues(alpha: 0.2),
-                    blurRadius: 8,
-                    spreadRadius: 2,
-                  ),
-                ],
-              ),
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Smile: ${smilingProbability != null ? (smilingProbability! * 100).toStringAsFixed(2) : 'N/A'}%',
-                    style: const TextStyle(color: Color(0xFF39FF14)),
-                  ),
-                  Text(
-                    'Blink: ${leftEyeOpenProbability != null && rightEyeOpenProbability != null ? (((leftEyeOpenProbability! + rightEyeOpenProbability!) / 2) * 100).toStringAsFixed(2) : 'N/A'}%',
-                    style: const TextStyle(color: Color(0xFF39FF14)),
-                  ),
-                  Text(
-                    'Look: ${headEulerAngleY != null ? headEulerAngleY!.toStringAsFixed(2) : 'N/A'}°',
-                    style: const TextStyle(color: Color(0xFF39FF14)),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      )
-          : const Center(child: CircularProgressIndicator()),
+              )
+              : const Center(child: CircularProgressIndicator()),
     );
   }
+
   String getActionDescription(Expression action) {
     switch (action) {
       case Expression.smile:
@@ -260,17 +288,19 @@ class _FaceLivenessProcessingState extends State<FaceLivenessProcessing> {
 class HeadMaskPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = Colors.black.withValues(alpha: 0.5)
-      ..style = PaintingStyle.fill;
+    final paint =
+        Paint()
+          ..color = Colors.black.withValues(alpha: 0.5)
+          ..style = PaintingStyle.fill;
 
     final center = Offset(size.width / 2, size.height / 2);
     final radius = size.width * 0.4;
 
-    final path = Path()
-      ..addRect(Rect.fromLTWH(0, 0, size.width, size.height))
-      ..addOval(Rect.fromCircle(center: center, radius: radius))
-      ..fillType = PathFillType.evenOdd;
+    final path =
+        Path()
+          ..addRect(Rect.fromLTWH(0, 0, size.width, size.height))
+          ..addOval(Rect.fromCircle(center: center, radius: radius))
+          ..fillType = PathFillType.evenOdd;
     canvas.drawPath(path, paint);
   }
 

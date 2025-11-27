@@ -30,7 +30,7 @@ abstract class Detection {
 
     debugPrint(
       "🔍 Starting liveness detection with "
-          "${expressions.length} expression(s)...",
+      "${expressions.length} expression(s)...",
     );
 
     // Navigate to detection flow

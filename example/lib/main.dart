@@ -65,7 +65,8 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  final FlutterLivenessDetection _livenessDetection = FlutterLivenessDetection();
+  final FlutterLivenessDetection _livenessDetection =
+      FlutterLivenessDetection();
   File? imageFile;
 
   @override
@@ -82,29 +83,42 @@ class _HomePageState extends State<HomePage> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Text('Please click the button below to start verification', textAlign: TextAlign.center, style: TextStyle(fontSize: 20)),
+            const Text(
+              'Please click the button below to start verification',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 20),
+            ),
             const SizedBox(height: 30),
-            (imageFile != null) ? SizedBox(height: 200,width: 150, child: Image.file(imageFile!)) : const SizedBox(),
+            (imageFile != null)
+                ? SizedBox(
+                  height: 200,
+                  width: 150,
+                  child: Image.file(imageFile!),
+                )
+                : const SizedBox(),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
                 padding: const EdgeInsets.all(20),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(15),
+                ),
                 foregroundColor: Colors.black,
                 backgroundColor: Colors.blueAccent,
               ),
               onPressed: () async {
-                final List<CameraDescription> cameras = await availableCameras();
+                final List<CameraDescription> cameras =
+                    await availableCameras();
 
                 if (cameras.isNotEmpty) {
-                  List<Expression> challengeActions = [
-                    Expression.smile,       // Ask user to smile
-                    Expression.eyeblink,    // Ask user to blink
+                  List<Expression> expressions = [
+                    Expression.smile, // Ask user to smile
+                    Expression.eyeblink, // Ask user to blink
                     // Expression.leftPose,  // Turn head left
                     // Expression.rightPose, // Turn head right
                   ];
                   // Ignore the analyzer warning for the next line only
                   // ignore: use_build_context_synchronously
-                  final XFile? result = await _livenessDetection.start(context: context, expressions: challengeActions);
+                  final XFile? result = await _livenessDetection.start(context: context, expressions: expressions);
 
                   if (result != null) {
                     setState(() {
@@ -124,7 +138,10 @@ class _HomePageState extends State<HomePage> {
                   );
                 }
               },
-              child: const Text('Verify Now', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20)),
+              child: const Text(
+                'Verify Now',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
+              ),
             ),
           ],
         ),

@@ -17,9 +17,6 @@ class LivenessDetection extends Detection {
     required BuildContext context,
     required List<Expression> expressions,
   }) {
-    return initializeDetection(
-      context: context,
-      expressions: expressions,
-    );
+    return initializeDetection(context: context, expressions: expressions);
   }
 }
