@@ -1,3 +1,8 @@
+## 1.0.1
+- Updated dependencies to latest stable versions
+- Improved compatibility for latest Flutter
+- Enhancements for pub.dev score
+
 ## 1.0.0
 
 * **Enterprise-Ready Release:** Updated detection modules and logic to support robust, high-security liveness detection suitable for enterprise projects (e.g., KYC, large-scale biometric verification).
