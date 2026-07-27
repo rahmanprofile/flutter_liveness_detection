@@ -1,6 +1,7 @@
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_liveness_detection/flutter_liveness_detection.dart';
+import 'demo_face_counters.dart';
 import 'face_liveness_processing.dart';
 
 /// Base class responsible for handling the common
@@ -21,10 +22,7 @@ abstract class Detection {
   }) async {
     // Validate required expressions list
     if (expressions.isEmpty) {
-      const errorMessage =
-          "Invalid expression list: At least 1 expression is required.";
-
-      debugPrint("❗ $errorMessage");
+      const errorMessage = "Invalid expression list: At least 1 expression is required.";
       throw Exception(errorMessage);
     }
 
@@ -33,7 +31,6 @@ abstract class Detection {
       "${expressions.length} expression(s)...",
     );
 
-    // Navigate to detection flow
     return await Navigator.push(
       context,
       MaterialPageRoute(
