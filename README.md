@@ -4,8 +4,18 @@
 
 This plugin is a complete, **free face module** for your app's security, ensuring the user is a live human being, not a spoofed image or video.
 
-![Example with mask](https://raw.githubusercontent.com/rahmanprofile/flutter_liveness_detection/main/assets/example_with_face_mask.png)
-![Example without mask](https://raw.githubusercontent.com/rahmanprofile/flutter_liveness_detection/main/assets/example_without_face_mask.png)
+<table>
+  <tr>
+    <td align="center">
+      <img src="https://raw.githubusercontent.com/rahmanprofile/flutter_liveness_detection/main/assets/example_with_face_mask.png" width="250"/>
+      <br/><b>With Face Mask</b>
+    </td>
+    <td align="center">
+      <img src="https://raw.githubusercontent.com/rahmanprofile/flutter_liveness_detection/main/assets/example_without_face_mask.png" width="250"/>
+      <br/><b>Without Face Mask</b>
+    </td>
+  </tr>
+</table>
 
 
 ---
@@ -56,4 +66,4 @@ Add the package to your `pubspec.yaml` file:
 
 ```yaml
 dependencies:
-  flutter_liveness_detection: ^1.0.0
+  flutter_liveness_detection: ^1.0.2
