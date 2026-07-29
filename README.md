@@ -1,8 +1,6 @@
-# 🛡️ flutter_liveness_detection: Free Real-Time Face Liveness Detection for Flutter
+# 🛡️ flutter_liveness_detection
 
-**flutter_liveness_detection** is a **powerful, free, and open-source Flutter plugin** that provides **real-time face liveness detection** using the device’s front camera. It is designed to be **easy to integrate** and highly **SEO-optimized** to appear in searches for: **free liveness detection**, **face verification**, **KYC**, and **biometric security**.
-
-This plugin is a complete, **free face module** for your app's security, ensuring the user is a live human being, not a spoofed image or video.
+A free, open-source Flutter plugin for real-time face liveness detection using the device's front camera — built for biometric verification, KYC, and secure login flows.
 
 <table>
   <tr>
@@ -17,25 +15,6 @@ This plugin is a complete, **free face module** for your app's security, ensurin
   </tr>
 </table>
 
-
----
-
-## ✨ Why Choose `flutter_liveness_detection`?
-
-* **100% Free & Open-Source:** No hidden costs, subscription fees, or API limits. A truly **free liveness face detection** solution.
-* **Real-Time Liveness:** Validates the presence of a live human by detecting natural facial movements.
-* **High Security:** Prevents common spoofing attempts (photos, videos) for robust **face authentication**.
-
-### Key Face Liveness Actions Detected:
-
-* 👁️ **Eye Blinking:** Confirms conscious action.
-* 😄 **Smiling:** A unique, non-spoofable expression.
-* 🔄 **Head Movement (Left and Right):** Ensures 3D presence in the frame.
-
-> **Ideal for:** **KYC (Know Your Customer)** processes, **biometric login**, secure **attendance systems**, and any application requiring **face-based identity verification**.
-
----
-
 [![pub package](https://img.shields.io/pub/v/flutter_liveness_detection.svg)](https://pub.dev/packages/flutter_liveness_detection)
 ![Pub Points](https://img.shields.io/pub/points/flutter_liveness_detection)
 ![Likes](https://img.shields.io/pub/likes/flutter_liveness_detection)
@@ -43,27 +22,31 @@ This plugin is a complete, **free face module** for your app's security, ensurin
 
 ---
 
-## 🚀 Features & Benefits
+## Features
 
-The best **face module** for your Flutter application, covering all security essentials:
-
-| Feature | Description | Benefits |
-| :--- | :--- | :--- |
-| **Free Solution** | A complete, no-cost liveness detection tool. | **free liveness detection**, **free face module**, **open-source face detection** |
-| **Liveness Check** | Detects human expressions to confirm life. | **real-time liveness**, **face liveness detection**, **anti-spoofing** |
-| **Multiple Actions** | Supports smile, blink, and head movement. | **biometric face check**, **face verification**, **face authentication** |
-| **Cross-Platform** | Works flawlessly on both major mobile platforms. | **flutter face detection**, **android liveness**, **ios liveness** |
-| **Easy Integration** | Quick setup with minimal code changes. | **flutter kyc**, **flutter biometric security** |
-| **Selfie Capture** | Returns a secure selfie upon successful verification. | **secure selfie capture**, **face snapshot** |
+- **Real-time liveness detection** — confirms a live human, not a photo or video
+- **Blink, smile, and head-turn checks** — verifies natural facial movement
+- **Selfie capture** — returns a verified selfie on success
+- **Cross-platform** — works on Android and iOS
+- **Simple integration** — minimal setup, no paid API required
 
 ---
 
-## 🔧 Getting Started: Installation and Setup
+## Use Cases
 
-### 📦 1. Installation
+- **KYC verification** — banking, fintech, and identity onboarding
+- **Biometric login** — secure face-based authentication
+- **Attendance systems** — office or school check-in
+- **Account security** — preventing bot or spoofed sign-ups
+- **Identity re-verification** — confirming a live user before sensitive actions (payments, password resets)
 
-Add the package to your `pubspec.yaml` file:
+---
+
+## Installation
+
+Add the package to your `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  flutter_liveness_detection: ^1.0.2
+  flutter_liveness_detection: ^1.0.3
+```
