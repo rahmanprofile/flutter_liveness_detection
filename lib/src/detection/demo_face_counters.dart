@@ -21,10 +21,11 @@ class _FaceLivenessProcessingState extends State<FaceLivenessProcessing> {
       enableContours: true,
       enableClassification: true,
       minFaceSize: 0.3,
-      performanceMode: FaceDetectorMode.fast,
+      performanceMode: FaceDetectorMode.accurate,
     ),
   );
 
+  bool _isShowingCounters = false;
   late CameraController cameraController;
   bool isCameraInitialized = false;
   bool isDetecting = false;
@@ -235,19 +236,16 @@ class _FaceLivenessProcessingState extends State<FaceLivenessProcessing> {
   Widget build(BuildContext context) {
     return SafeArea(
       child: Scaffold(
-        body:
-        isCameraInitialized
-            ? LayoutBuilder(
+        body: isCameraInitialized ? LayoutBuilder(
           builder: (context, constraints) {
             final widgetSize = Size(constraints.maxWidth, constraints.maxHeight);
             return Stack(
               children: [
                 Positioned.fill(child: CameraPreview(cameraController)),
-                CustomPaint(painter: HeadMaskPainter(), child: Container()),
-                // NEW: face contour points overlay
-                if (detectedFace != null &&
-                    imageSizeForPainter != null &&
-                    rotationForPainter != null)
+                if (_isShowingCounters)
+                  CustomPaint(painter: HeadMaskPainter(), child: Container()),
+
+                if (detectedFace != null && imageSizeForPainter != null && rotationForPainter != null && _isShowingCounters)
                   Positioned.fill(
                     child: CustomPaint(
                       painter: FaceContourPainter(
@@ -260,7 +258,7 @@ class _FaceLivenessProcessingState extends State<FaceLivenessProcessing> {
                     ),
                   ),
                 Positioned(
-                  top: 30,
+                  top: 15,
                   left: 16,
                   right: 16,
                   child: Container(
@@ -276,7 +274,6 @@ class _FaceLivenessProcessingState extends State<FaceLivenessProcessing> {
                           ),
                           textAlign: TextAlign.center,
                         ),
-                        const SizedBox(height: 8),
                         Text(
                           'Step ${currentActionIndex + 1} of ${widget.expression.length}',
                           style: const TextStyle(
@@ -289,24 +286,40 @@ class _FaceLivenessProcessingState extends State<FaceLivenessProcessing> {
                     ),
                   ),
                 ),
-                // NEW: face points counter badge
                 Positioned(
-                  top: 30,
+                  bottom: 20,
                   right: 16,
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
                     decoration: BoxDecoration(
                       color: Colors.black54,
                       borderRadius: BorderRadius.circular(8),
                       border: Border.all(color: const Color(0xFF39FF14), width: 1.5),
                     ),
-                    child: Text(
-                      'Points: $totalContourPoints',
-                      style: const TextStyle(
-                        color: Color(0xFF39FF14),
-                        fontWeight: FontWeight.bold,
-                        fontSize: 13,
-                      ),
+                    child: Row(
+                      children: [
+                        Text(
+                          'Mask Faces:',
+                          style: const TextStyle(
+                            color: Color(0xFF39FF14),
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13,
+                          ),
+                        ),
+                        Checkbox(
+                          value: _isShowingCounters,
+                          activeColor: const Color(0xFF39FF14),
+                          side: const BorderSide(
+                            color: Color(0xFF39FF14),
+                            width: 2,
+                          ),
+                          onChanged: (value) {
+                            setState(() {
+                              _isShowingCounters = value!;
+                            });
+                          },
+                        )
+                      ],
                     ),
                   ),
                 ),
@@ -314,6 +327,7 @@ class _FaceLivenessProcessingState extends State<FaceLivenessProcessing> {
                   bottom: 16,
                   left: 16,
                   child: Container(
+                    width: MediaQuery.of(context).size.width/2-60,
                     decoration: BoxDecoration(
                       color: Colors.black54,
                       borderRadius: BorderRadius.circular(10),
@@ -321,13 +335,6 @@ class _FaceLivenessProcessingState extends State<FaceLivenessProcessing> {
                         color: const Color(0xFF39FF14),
                         width: 2.0,
                       ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: const Color(0xFF39FF14).withValues(alpha: 0.2),
-                          blurRadius: 8,
-                          spreadRadius: 2,
-                        ),
-                      ],
                     ),
                     padding: const EdgeInsets.all(12),
                     child: Column(
@@ -352,8 +359,7 @@ class _FaceLivenessProcessingState extends State<FaceLivenessProcessing> {
               ],
             );
           },
-        )
-            : const Center(child: CircularProgressIndicator()),
+        ) : const Center(child: CircularProgressIndicator()),
       ),
     );
   }
