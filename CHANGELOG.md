@@ -1,3 +1,8 @@
+## 1.0.2
+
+* Added mobile screenshot examples to README (with/without face mask).
+* Fixed image path references in documentation.
+
 ## 1.0.1
 - Updated dependencies to latest stable versions
 - Improved compatibility for latest Flutter

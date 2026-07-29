@@ -1,7 +1,6 @@
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_liveness_detection/flutter_liveness_detection.dart';
-import 'demo_face_counters.dart';
 import 'face_liveness_processing.dart';
 
 /// Base class responsible for handling the common
