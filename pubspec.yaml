@@ -2,7 +2,7 @@ name: flutter_liveness_detection
 description: >
   A free and secure Flutter face liveness detection plugin for biometric authentication, KYC verification, face recognition, and anti-spoof real-time motion detection.
 
-version: 1.0.2
+version: 1.0.3
 homepage: https://github.com/rahmanprofile/flutter_liveness_detection
 repository: https://github.com/rahmanprofile/flutter_liveness_detection
 issue_tracker: https://github.com/rahmanprofile/flutter_liveness_detection/issues
