@@ -1,3 +1,9 @@
+## 1.0.4
+
+* Updated security patch
+* Added mobile screenshot examples to README (with/without face mask).
+* Fixed image path references in documentation.
+
 ## 1.0.3
 
 * Meta-data update
