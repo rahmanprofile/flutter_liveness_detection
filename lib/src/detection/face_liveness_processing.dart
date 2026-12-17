@@ -1,18 +1,28 @@
-// ignore: use_build_context_synchronously
 
+import 'dart:async';
+import 'dart:io';
 import 'dart:math';
+
+import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_liveness_detection/src/detection/version.dart';
+import 'package:google_mlkit_commons/google_mlkit_commons.dart';
 import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
-import 'package:camera/camera.dart';
+
 import '../../flutter_liveness_detection.dart';
 
 class FaceLivenessProcessing extends StatefulWidget {
   final List<Expression> expression;
-  const FaceLivenessProcessing({super.key, required this.expression});
+
+  const FaceLivenessProcessing({
+    super.key,
+    required this.expression,
+  });
 
   @override
-  State<FaceLivenessProcessing> createState() => _FaceLivenessProcessingState();
+  State<FaceLivenessProcessing> createState() =>
+      _FaceLivenessProcessingState();
 }
 
 class _FaceLivenessProcessingState extends State<FaceLivenessProcessing> {
@@ -25,227 +35,521 @@ class _FaceLivenessProcessingState extends State<FaceLivenessProcessing> {
     ),
   );
 
-  bool _isShowingCounters = false;
-  late CameraController cameraController;
+  late final List<Expression> _expressions;
+
+  CameraController? _cameraController;
+
   bool isCameraInitialized = false;
-  bool isDetecting = false;
-  bool isFrontCamera = true;
+  bool _isShowingCounters = false;
+  bool _isDetecting = false;
+  bool _isCapturing = false;
+  bool _waitingForNeutral = false;
+  bool _isDisposed = false;
+
   int currentActionIndex = 0;
-  bool waitingForNeutral = false;
+
+  DateTime? lastDetectionTime;
 
   double? smilingProbability;
   double? leftEyeOpenProbability;
   double? rightEyeOpenProbability;
   double? headEulerAngleY;
 
-  // NEW: for drawing face points + counting them
   Face? detectedFace;
   Size? imageSizeForPainter;
   InputImageRotation? rotationForPainter;
 
-  int get totalContourPoints {
-    final face = detectedFace;
-    if (face == null) return 0;
-    int count = 0;
-    for (final contour in face.contours.values) {
-      if (contour != null) count += contour.points.length;
-    }
-    return count;
-  }
+  String? _cameraError;
+
+  CameraController get cameraController => _cameraController!;
+
+  static const Map<DeviceOrientation, int> _orientations = {
+    DeviceOrientation.portraitUp: 0,
+    DeviceOrientation.landscapeLeft: 90,
+    DeviceOrientation.portraitDown: 180,
+    DeviceOrientation.landscapeRight: 270,
+  };
 
   @override
   void initState() {
     super.initState();
-    initializeCamera();
-    widget.expression.shuffle();
+
+    _expressions = List<Expression>.of(widget.expression)..shuffle();
+
+    if (_expressions.isNotEmpty) {
+      unawaited(initializeCamera());
+    }
   }
 
   Future<void> initializeCamera() async {
-    final cameras = await availableCameras();
-    final frontCamera = cameras.firstWhere(
-          (camera) => camera.lensDirection == CameraLensDirection.front,
-    );
-    cameraController = CameraController(frontCamera, ResolutionPreset.high, fps: 20, enableAudio: false);
-    await cameraController.initialize();
-    if (mounted) {
+    try {
+      if (!Platform.isAndroid && !Platform.isIOS) {
+        throw UnsupportedError(
+          'Face liveness detection supports Android and iOS only.',
+        );
+      }
+
+      final cameras = await availableCameras();
+
+      if (!mounted) return;
+
+      if (cameras.isEmpty) {
+        throw Exception('No camera available.');
+      }
+
+      final frontCameras = cameras
+          .where(
+            (camera) =>
+        camera.lensDirection == CameraLensDirection.front,
+      )
+          .toList();
+
+      final selectedCamera =
+      frontCameras.isNotEmpty ? frontCameras.first : cameras.first;
+
+      final controller = CameraController(
+        selectedCamera,
+        ResolutionPreset.high,
+        fps: 20,
+        enableAudio: false,
+        imageFormatGroup: Platform.isAndroid
+            ? ImageFormatGroup.nv21
+            : ImageFormatGroup.bgra8888,
+      );
+
+      _cameraController = controller;
+
+      await controller.initialize();
+
+      if (!mounted || _isDisposed) {
+        await controller.dispose();
+        return;
+      }
+
       setState(() {
         isCameraInitialized = true;
       });
-      startFaceDetection();
+
+      await startFaceDetection();
+    } catch (e, stack) {
+      debugPrint('[CAMERA INITIALIZATION ERROR] $e');
+      debugPrint('$stack');
+
+      if (mounted) {
+        setState(() {
+          _cameraError = e.toString();
+        });
+      }
     }
   }
 
-  DateTime? lastDetectionTime;
-  void startFaceDetection() {
-    if (isCameraInitialized) {
-      cameraController.startImageStream((CameraImage image) {
-        final now = DateTime.now();
-        if (lastDetectionTime == null || now.difference(lastDetectionTime!) > Duration(milliseconds: 300)) {
-          lastDetectionTime = now;
-          if (!isDetecting) {
-            isDetecting = true;
-            detectFaces(image).then((_) {
-              isDetecting = false;
-            });
-          }
-        }
-      });
+  Future<void> startFaceDetection() async {
+    final controller = _cameraController;
+
+    if (!mounted ||
+        _isDisposed ||
+        _isCapturing ||
+        controller == null ||
+        !controller.value.isInitialized ||
+        controller.value.isStreamingImages) {
+      return;
     }
+
+    try {
+      await controller.startImageStream(_processCameraImage);
+    } catch (e, stack) {
+      debugPrint('[IMAGE STREAM ERROR] $e');
+      debugPrint('$stack');
+
+      if (mounted) {
+        setState(() {
+          _cameraError = 'Unable to start camera image stream: $e';
+        });
+      }
+    }
+  }
+
+  void _processCameraImage(CameraImage image) {
+    if (_isDisposed || _isDetecting || _isCapturing || !mounted) {
+      return;
+    }
+
+    final now = DateTime.now();
+
+    if (lastDetectionTime != null &&
+        now.difference(lastDetectionTime!) <
+            const Duration(milliseconds: 300)) {
+      return;
+    }
+
+    lastDetectionTime = now;
+    _isDetecting = true;
+
+    unawaited(detectFaces(image));
+  }
+
+  InputImageRotation? _getImageRotation() {
+    final controller = _cameraController;
+
+    if (controller == null) return null;
+
+    final camera = controller.description;
+    final sensorOrientation = camera.sensorOrientation;
+
+    if (Platform.isIOS) {
+      return InputImageRotationValue.fromRawValue(
+        sensorOrientation,
+      );
+    }
+
+    if (Platform.isAndroid) {
+      var rotationCompensation =
+      _orientations[controller.value.deviceOrientation];
+
+      if (rotationCompensation == null) return null;
+
+      if (camera.lensDirection == CameraLensDirection.front) {
+        rotationCompensation =
+            (sensorOrientation + rotationCompensation) % 360;
+      } else {
+        rotationCompensation =
+            (sensorOrientation - rotationCompensation + 360) % 360;
+      }
+
+      return InputImageRotationValue.fromRawValue(
+        rotationCompensation,
+      );
+    }
+
+    return null;
+  }
+
+  InputImage? _inputImageFromCameraImage(
+      CameraImage image,
+      InputImageRotation rotation,
+      ) {
+    final format = InputImageFormatValue.fromRawValue(
+      image.format.raw,
+    );
+
+    final expectedFormat = Platform.isAndroid
+        ? InputImageFormat.nv21
+        : InputImageFormat.bgra8888;
+
+    if (format != expectedFormat) {
+      debugPrint(
+        '[IMAGE FORMAT ERROR] '
+            'Expected: $expectedFormat, '
+            'Received: $format, '
+            'Raw: ${image.format.raw}',
+      );
+      return null;
+    }
+
+    if (image.planes.length != 1) {
+      debugPrint(
+        '[IMAGE PLANE ERROR] Expected one plane, '
+            'received ${image.planes.length}.',
+      );
+      return null;
+    }
+
+    final plane = image.planes.first;
+
+    if (plane.bytes.isEmpty) {
+      debugPrint('[IMAGE ERROR] Camera returned empty bytes.');
+      return null;
+    }
+
+    return InputImage.fromBytes(
+      bytes: plane.bytes,
+      metadata: InputImageMetadata(
+        size: Size(
+          image.width.toDouble(),
+          image.height.toDouble(),
+        ),
+        rotation: rotation,
+        format: format!,
+        bytesPerRow: plane.bytesPerRow,
+      ),
+    );
   }
 
   Future<void> detectFaces(CameraImage image) async {
     try {
-      final bytes = _concatenatePlanes(image);
+      final rotation = _getImageRotation();
 
-      final rotation = InputImageRotationValue.fromRawValue(cameraController.description.sensorOrientation);
       if (rotation == null) return;
-      final inputImage = InputImage.fromBytes(
-        bytes: bytes,
-        metadata: InputImageMetadata(
-          size: Size(image.width.toDouble(), image.height.toDouble()),
-          rotation: rotation,
-          format: InputImageFormat.nv21,
-          bytesPerRow: image.planes[0].bytesPerRow,
-        ),
+
+      final inputImage = _inputImageFromCameraImage(
+        image,
+        rotation,
       );
+
+      if (inputImage == null) return;
 
       final faces = await faceDetector.processImage(inputImage);
 
-      if (!mounted) return;
+      if (!mounted || _isDisposed) return;
 
-      if (faces.isNotEmpty) {
-        final face = faces.first;
-        setState(() {
-          smilingProbability = face.smilingProbability;
-          leftEyeOpenProbability = face.leftEyeOpenProbability;
-          rightEyeOpenProbability = face.rightEyeOpenProbability;
-          headEulerAngleY = face.headEulerAngleY;
-          detectedFace = face;
-          imageSizeForPainter = Size(image.width.toDouble(), image.height.toDouble());
-          rotationForPainter = rotation;
-        });
-        checkChallenge(face);
-      } else {
+      if (faces.isEmpty) {
         setState(() {
           detectedFace = null;
+          smilingProbability = null;
+          leftEyeOpenProbability = null;
+          rightEyeOpenProbability = null;
+          headEulerAngleY = null;
         });
+
+        return;
       }
-    } catch (_) {}
+
+      final face = faces.first;
+
+      setState(() {
+        smilingProbability = face.smilingProbability;
+        leftEyeOpenProbability = face.leftEyeOpenProbability;
+        rightEyeOpenProbability = face.rightEyeOpenProbability;
+        headEulerAngleY = face.headEulerAngleY;
+
+        detectedFace = face;
+
+        imageSizeForPainter = Size(
+          image.width.toDouble(),
+          image.height.toDouble(),
+        );
+
+        rotationForPainter = rotation;
+      });
+
+      await checkChallenge(face);
+    } catch (e, stack) {
+      debugPrint('[FACE DETECTION ERROR] $e');
+      debugPrint('$stack');
+    } finally {
+      _isDetecting = false;
+    }
   }
 
-  Uint8List _concatenatePlanes(CameraImage image) {
-    final int width = image.width;
-    final int height = image.height;
-
-    final Plane yPlane = image.planes[0];
-    final Plane uPlane = image.planes[1];
-    final Plane vPlane = image.planes[2];
-
-    final WriteBuffer allBytes = WriteBuffer();
-
-    final int yRowStride = yPlane.bytesPerRow;
-    if (yRowStride == width) {
-      allBytes.putUint8List(yPlane.bytes);
-    } else {
-      for (int row = 0; row < height; row++) {
-        final int start = row * yRowStride;
-        allBytes.putUint8List(yPlane.bytes.sublist(start, start + width));
-      }
+  Future<void> checkChallenge(Face face) async {
+    if (_isCapturing ||
+        _expressions.isEmpty ||
+        currentActionIndex >= _expressions.length) {
+      return;
     }
 
-    final int uvRowStride = uPlane.bytesPerRow;
-    final int uvPixelStride = uPlane.bytesPerRow == vPlane.bytesPerRow &&
-        uPlane.bytes.length == vPlane.bytes.length
-        ? (image.planes[1].bytesPerPixel ?? 2)
-        : 1;
-
-    if (uvPixelStride == 2 && uvRowStride == width) {
-      allBytes.putUint8List(vPlane.bytes.length >= uPlane.bytes.length ? vPlane.bytes : uPlane.bytes);
-    } else {
-      for (int row = 0; row < height ~/ 2; row++) {
-        for (int col = 0; col < width ~/ 2; col++) {
-          final int uvIndex = row * uvRowStride + col * uvPixelStride;
-          allBytes.putUint8(vPlane.bytes[uvIndex]);
-          allBytes.putUint8(uPlane.bytes[uvIndex]);
-        }
-      }
-    }
-    return allBytes.done().buffer.asUint8List();
-  }
-
-  void checkChallenge(Face face) async {
-    if (waitingForNeutral) {
+    if (_waitingForNeutral) {
       if (isNeutralPosition(face)) {
-        waitingForNeutral = false;
+        _waitingForNeutral = false;
       } else {
         return;
       }
     }
 
-    Expression currentAction = widget.expression[currentActionIndex];
+    final currentAction = _expressions[currentActionIndex];
+
     bool actionCompleted = false;
 
     switch (currentAction) {
       case Expression.smile:
         actionCompleted =
-            face.smilingProbability != null && face.smilingProbability! > 0.5;
+            face.smilingProbability != null &&
+                face.smilingProbability! > 0.5;
         break;
+
       case Expression.eyeblink:
         actionCompleted =
-            (face.leftEyeOpenProbability != null && face.leftEyeOpenProbability! < 0.3) ||
-                (face.rightEyeOpenProbability != null && face.rightEyeOpenProbability! < 0.3);
+            (face.leftEyeOpenProbability != null &&
+                face.leftEyeOpenProbability! < 0.3) ||
+                (face.rightEyeOpenProbability != null &&
+                    face.rightEyeOpenProbability! < 0.3);
         break;
+
       case Expression.leftPose:
-        actionCompleted = face.headEulerAngleY != null && face.headEulerAngleY! > 10;
+        actionCompleted =
+            face.headEulerAngleY != null &&
+                face.headEulerAngleY! > 10;
         break;
+
       case Expression.rightPose:
         actionCompleted =
-            face.headEulerAngleY != null && face.headEulerAngleY! < -10;
+            face.headEulerAngleY != null &&
+                face.headEulerAngleY! < -10;
         break;
     }
-    if (actionCompleted) {
-      currentActionIndex++;
-      if (currentActionIndex >= widget.expression.length) {
-        currentActionIndex = 0;
-        final XFile selfie = await cameraController.takePicture();
-        if (mounted) {
-          Navigator.pop(context, selfie);
-        }
-      } else {
-        waitingForNeutral = true;
+
+    if (!actionCompleted) return;
+
+    currentActionIndex++;
+
+    if (currentActionIndex >= _expressions.length) {
+      _isCapturing = true;
+
+      if (mounted) {
+        setState(() {});
+      }
+
+      await _captureSelfie();
+    } else {
+      _waitingForNeutral = true;
+
+      if (mounted) {
+        setState(() {});
       }
     }
   }
 
+  Future<void> _captureSelfie() async {
+    final controller = _cameraController;
+
+    try {
+      if (controller == null || !controller.value.isInitialized) {
+        throw Exception('Camera is not initialized.');
+      }
+
+      if (controller.value.isStreamingImages) {
+        await controller.stopImageStream();
+      }
+
+      final XFile selfie = await controller.takePicture();
+
+      if (!mounted || _isDisposed) return;
+
+      Navigator.of(context).pop(selfie);
+    } catch (e, stack) {
+      debugPrint('[SELFIE CAPTURE ERROR] $e');
+      debugPrint('$stack');
+
+      if (!mounted || _isDisposed) return;
+
+      currentActionIndex = 0;
+      _waitingForNeutral = true;
+      _isCapturing = false;
+
+      setState(() {});
+
+      await startFaceDetection();
+    }
+  }
+
   bool isNeutralPosition(Face face) {
-    return (face.smilingProbability == null || face.smilingProbability! < 0.1) &&
-        (face.leftEyeOpenProbability == null || face.leftEyeOpenProbability! > 0.7) &&
-        (face.rightEyeOpenProbability == null || face.rightEyeOpenProbability! > 0.7) &&
-        (face.headEulerAngleY == null || (face.headEulerAngleY! > -10 && face.headEulerAngleY! < 10));
+    return (face.smilingProbability == null ||
+        face.smilingProbability! < 0.1) &&
+        (face.leftEyeOpenProbability == null ||
+            face.leftEyeOpenProbability! > 0.7) &&
+        (face.rightEyeOpenProbability == null ||
+            face.rightEyeOpenProbability! > 0.7) &&
+        (face.headEulerAngleY == null ||
+            (face.headEulerAngleY! > -10 &&
+                face.headEulerAngleY! < 10));
+  }
+
+  String getActionDescription(Expression action) {
+    switch (action) {
+      case Expression.smile:
+        return 'smile';
+
+      case Expression.eyeblink:
+        return 'blink';
+
+      case Expression.leftPose:
+        return 'look left';
+
+      case Expression.rightPose:
+        return 'look right';
+    }
+  }
+
+  Future<void> _disposeCamera() async {
+    final controller = _cameraController;
+
+    if (controller == null) return;
+
+    try {
+      if (controller.value.isStreamingImages) {
+        await controller.stopImageStream();
+      }
+    } catch (e) {
+      debugPrint('[CAMERA STREAM DISPOSE ERROR] $e');
+    }
+
+    try {
+      await controller.dispose();
+    } catch (e) {
+      debugPrint('[CAMERA DISPOSE ERROR] $e');
+    }
   }
 
   @override
   void dispose() {
-    cameraController.stopImageStream();
-    faceDetector.close();
-    cameraController.dispose();
+    _isDisposed = true;
+
+    unawaited(_disposeCamera());
+    unawaited(faceDetector.close());
+
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    if (_expressions.isEmpty) {
+      return const Scaffold(
+        body: Center(
+          child: Text(
+            'No facial expressions provided.',
+            style: TextStyle(fontSize: 16),
+          ),
+        ),
+      );
+    }
+
+    if (_cameraError != null) {
+      return Scaffold(
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(
+              'Camera Error:\n$_cameraError',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: Colors.red,
+                fontSize: 15,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
     return SafeArea(
       child: Scaffold(
-        body: isCameraInitialized ? LayoutBuilder(
+        body: isCameraInitialized
+            ? LayoutBuilder(
           builder: (context, constraints) {
-            final widgetSize = Size(constraints.maxWidth, constraints.maxHeight);
+            final widgetSize = Size(
+              constraints.maxWidth,
+              constraints.maxHeight,
+            );
+
+            final challengeFinished =
+                currentActionIndex >= _expressions.length;
+
             return Stack(
               children: [
-                Positioned.fill(child: CameraPreview(cameraController)),
-                if (_isShowingCounters)
-                  CustomPaint(painter: HeadMaskPainter(), child: Container()),
+                Positioned.fill(
+                  child: CameraPreview(cameraController),
+                ),
 
-                if (detectedFace != null && imageSizeForPainter != null && rotationForPainter != null && _isShowingCounters)
+                if (_isShowingCounters)
+                  CustomPaint(
+                    painter: HeadMaskPainter(),
+                    child: Container(),
+                  ),
+
+                if (detectedFace != null &&
+                    imageSizeForPainter != null &&
+                    rotationForPainter != null &&
+                    _isShowingCounters)
                   Positioned.fill(
                     child: CustomPaint(
                       painter: FaceContourPainter(
@@ -253,10 +557,12 @@ class _FaceLivenessProcessingState extends State<FaceLivenessProcessing> {
                         imageSize: imageSizeForPainter!,
                         widgetSize: widgetSize,
                         rotation: rotationForPainter!,
-                        lensDirection: cameraController.description.lensDirection,
+                        lensDirection:
+                        cameraController.description.lensDirection,
                       ),
                     ),
                   ),
+
                 Positioned(
                   top: 15,
                   left: 16,
@@ -267,7 +573,11 @@ class _FaceLivenessProcessingState extends State<FaceLivenessProcessing> {
                     child: Column(
                       children: [
                         Text(
-                          'Please ${getActionDescription(widget.expression[currentActionIndex])}',
+                          _isCapturing
+                              ? 'Capturing your selfie...'
+                              : challengeFinished
+                              ? 'Processing...'
+                              : 'Please ${getActionDescription(_expressions[currentActionIndex])}',
                           style: const TextStyle(
                             color: Color(0xFF39FF14),
                             fontSize: 18,
@@ -275,7 +585,7 @@ class _FaceLivenessProcessingState extends State<FaceLivenessProcessing> {
                           textAlign: TextAlign.center,
                         ),
                         Text(
-                          'Step ${currentActionIndex + 1} of ${widget.expression.length}',
+                          'Step ${challengeFinished ? _expressions.length : currentActionIndex + 1} of ${_expressions.length}',
                           style: const TextStyle(
                             color: Color(0xFF39FF14),
                             fontSize: 16,
@@ -286,21 +596,27 @@ class _FaceLivenessProcessingState extends State<FaceLivenessProcessing> {
                     ),
                   ),
                 ),
+
                 Positioned(
                   bottom: 20,
                   right: 16,
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                    ),
                     decoration: BoxDecoration(
                       color: Colors.black54,
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: const Color(0xFF39FF14), width: 1.5),
+                      border: Border.all(
+                        color: const Color(0xFF39FF14),
+                        width: 1.5,
+                      ),
                     ),
                     child: Row(
                       children: [
-                        Text(
+                        const Text(
                           'Mask Faces:',
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: Color(0xFF39FF14),
                             fontWeight: FontWeight.bold,
                             fontSize: 13,
@@ -314,26 +630,30 @@ class _FaceLivenessProcessingState extends State<FaceLivenessProcessing> {
                             width: 2,
                           ),
                           onChanged: (value) {
+                            if (value == null) return;
+
                             setState(() {
-                              _isShowingCounters = value!;
+                              _isShowingCounters = value;
                             });
                           },
-                        )
+                        ),
                       ],
                     ),
                   ),
                 ),
+
                 Positioned(
                   bottom: 16,
                   left: 16,
                   child: Container(
-                    width: MediaQuery.of(context).size.width/2-60,
+                    width:
+                    MediaQuery.of(context).size.width / 2 - 60,
                     decoration: BoxDecoration(
                       color: Colors.black54,
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
                         color: const Color(0xFF39FF14),
-                        width: 2.0,
+                        width: 2,
                       ),
                     ),
                     padding: const EdgeInsets.all(12),
@@ -342,71 +662,96 @@ class _FaceLivenessProcessingState extends State<FaceLivenessProcessing> {
                       children: [
                         Text(
                           'Smile: ${smilingProbability != null ? (smilingProbability! * 100).toStringAsFixed(2) : 'N/A'}%',
-                          style: const TextStyle(color: Color(0xFF39FF14)),
+                          style: const TextStyle(
+                            color: Color(0xFF39FF14),
+                          ),
                         ),
                         Text(
                           'Blink: ${leftEyeOpenProbability != null && rightEyeOpenProbability != null ? (((leftEyeOpenProbability! + rightEyeOpenProbability!) / 2) * 100).toStringAsFixed(2) : 'N/A'}%',
-                          style: const TextStyle(color: Color(0xFF39FF14)),
+                          style: const TextStyle(
+                            color: Color(0xFF39FF14),
+                          ),
                         ),
                         Text(
                           'Look: ${headEulerAngleY != null ? headEulerAngleY!.toStringAsFixed(2) : 'N/A'}°',
-                          style: const TextStyle(color: Color(0xFF39FF14)),
+                          style: const TextStyle(
+                            color: Color(0xFF39FF14),
+                          ),
+                        ),
+                        Text(
+                          'Version: ${AppVersion.version}',
+                          style: const TextStyle(
+                            color: Color(0xFF39FF14),
+                          ),
                         ),
                       ],
                     ),
                   ),
                 ),
+
+                if (_isCapturing)
+                  const Positioned.fill(
+                    child: ColoredBox(
+                      color: Colors.black26,
+                      child: Center(
+                        child: CircularProgressIndicator(
+                          color: Color(0xFF39FF14),
+                        ),
+                      ),
+                    ),
+                  ),
               ],
             );
           },
-        ) : const Center(child: CircularProgressIndicator()),
+        )
+            : const Center(
+          child: CircularProgressIndicator(),
+        ),
       ),
     );
-  }
-
-  String getActionDescription(Expression action) {
-    switch (action) {
-      case Expression.smile:
-        return 'smile';
-      case Expression.eyeblink:
-        return 'blink';
-      case Expression.leftPose:
-        return 'look left';
-      case Expression.rightPose:
-        return 'look right';
-    }
   }
 }
 
 class HeadMaskPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
-    final paint =
-    Paint()
+    final paint = Paint()
       ..color = Colors.black.withValues(alpha: 0.5)
       ..style = PaintingStyle.fill;
 
-    final center = Offset(size.width / 2, size.height / 2);
+    final center = Offset(
+      size.width / 2,
+      size.height / 2,
+    );
+
     final radius = size.width * 0.4;
 
-    final path =
-    Path()
-      ..addRect(Rect.fromLTWH(0, 0, size.width, size.height))
-      ..addOval(Rect.fromCircle(center: center, radius: radius))
+    final path = Path()
+      ..addRect(
+        Rect.fromLTWH(
+          0,
+          0,
+          size.width,
+          size.height,
+        ),
+      )
+      ..addOval(
+        Rect.fromCircle(
+          center: center,
+          radius: radius,
+        ),
+      )
       ..fillType = PathFillType.evenOdd;
+
     canvas.drawPath(path, paint);
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) {
+  bool shouldRepaint(covariant HeadMaskPainter oldDelegate) {
     return false;
   }
 }
 
-// Rotation-aware coordinate translator, same logic Google's official
-// google_mlkit example app uses (CoordinatesTranslator). This is the part
-// that was wrong before — swapping x/y blindly doesn't account for which
-// way the sensor is actually rotated, so points landed bunched up near 0,0.
 class _CoordinatesTranslator {
   static double translateX(
       double x,
@@ -418,15 +763,20 @@ class _CoordinatesTranslator {
     switch (rotation) {
       case InputImageRotation.rotation90deg:
         return x * canvasSize.width / imageSize.height;
+
       case InputImageRotation.rotation270deg:
-        return canvasSize.width - x * canvasSize.width / imageSize.height;
+        return canvasSize.width -
+            x * canvasSize.width / imageSize.height;
+
       case InputImageRotation.rotation0deg:
       case InputImageRotation.rotation180deg:
         switch (cameraLensDirection) {
           case CameraLensDirection.back:
             return x * canvasSize.width / imageSize.width;
+
           default:
-            return canvasSize.width - x * canvasSize.width / imageSize.width;
+            return canvasSize.width -
+                x * canvasSize.width / imageSize.width;
         }
     }
   }
@@ -436,12 +786,12 @@ class _CoordinatesTranslator {
       Size canvasSize,
       Size imageSize,
       InputImageRotation rotation,
-      CameraLensDirection cameraLensDirection,
       ) {
     switch (rotation) {
       case InputImageRotation.rotation90deg:
       case InputImageRotation.rotation270deg:
         return y * canvasSize.height / imageSize.width;
+
       case InputImageRotation.rotation0deg:
       case InputImageRotation.rotation180deg:
         return y * canvasSize.height / imageSize.height;
@@ -449,9 +799,6 @@ class _CoordinatesTranslator {
   }
 }
 
-// Draws every detected face contour point (jawline, eyes, brows,
-// nose bridge/bottom, lips) mapped from raw image coords to the
-// preview widget's size, using the same rotation ML Kit was given.
 class FaceContourPainter extends CustomPainter {
   final Face face;
   final Size imageSize;
@@ -473,35 +820,46 @@ class FaceContourPainter extends CustomPainter {
       ..color = const Color(0xFF39FF14)
       ..style = PaintingStyle.fill;
 
-    Offset transform(Point<int> p) {
+    Offset transform(Point<int> point) {
       final x = _CoordinatesTranslator.translateX(
-        p.x.toDouble(),
+        point.x.toDouble(),
         widgetSize,
         imageSize,
         rotation,
         lensDirection,
       );
+
       final y = _CoordinatesTranslator.translateY(
-        p.y.toDouble(),
+        point.y.toDouble(),
         widgetSize,
         imageSize,
         rotation,
-        lensDirection,
       );
+
       return Offset(x, y);
     }
 
     for (final contourType in FaceContourType.values) {
       final contour = face.contours[contourType];
+
       if (contour == null) continue;
+
       for (final point in contour.points) {
-        canvas.drawCircle(transform(point), 2.2, dotPaint);
+        canvas.drawCircle(
+          transform(point),
+          2.2,
+          dotPaint,
+        );
       }
     }
   }
 
   @override
   bool shouldRepaint(covariant FaceContourPainter oldDelegate) {
-    return oldDelegate.face != face;
+    return oldDelegate.face != face ||
+        oldDelegate.imageSize != imageSize ||
+        oldDelegate.widgetSize != widgetSize ||
+        oldDelegate.rotation != rotation ||
+        oldDelegate.lensDirection != lensDirection;
   }
 }
